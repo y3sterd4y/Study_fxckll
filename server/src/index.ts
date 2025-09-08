@@ -28,7 +28,7 @@ async function startServer() {
     app.use(helmet());
     // app.use(cors({ origin: true, credentials: true }));
     app.use(cors({
-      origin: process.env.CLIENT_URL || 'https://5173-firebase-studyfxckll-1757128402422.cluster-lr6dwlc2lzbcctqhqorax5zmro.cloudworkstations.dev',
+      origin: process.env.CLIENT_URL || 'http://localhost:5173',
       credentials: true
     }));
 

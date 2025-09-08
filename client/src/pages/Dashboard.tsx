@@ -11,7 +11,8 @@ import {
   Calendar
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { subjectsApi, Subject } from '../lib/api'
+import { subjectsApi } from '../lib/api'
+import type { Subject } from '../types'
 import CreateSubjectModal from '../components/CreateSubjectModal'
 import EditSubjectModal from '../components/EditSubjectModal'
 
@@ -86,8 +87,8 @@ const Dashboard = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Mis Materias</h1>
-          <p className="text-gray-600">Gestiona tus materias universitarias y su contenido</p>
+          <h1 className="text-2xl font-bold text-neutral-100">Mis Materias</h1>
+          <p className="text-neutral-400">Gestiona tus materias universitarias y su contenido</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
@@ -104,11 +105,11 @@ const Dashboard = () => {
           <div className="card-body">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <BookOpen className="h-8 w-8 text-primary-600" />
+                <BookOpen className="h-8 w-8 text-primary-500" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Materias</p>
-                <p className="text-2xl font-semibold text-gray-900">{subjects.length}</p>
+                <p className="text-sm font-medium text-neutral-400">Total Materias</p>
+                <p className="text-2xl font-semibold text-neutral-100">{subjects.length}</p>
               </div>
             </div>
           </div>
@@ -118,11 +119,11 @@ const Dashboard = () => {
           <div className="card-body">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <FolderOpen className="h-8 w-8 text-green-600" />
+                <FolderOpen className="h-8 w-8 text-green-500" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Temas</p>
-                <p className="text-2xl font-semibold text-gray-900">
+                <p className="text-sm font-medium text-neutral-400">Total Temas</p>
+                <p className="text-2xl font-semibold text-neutral-100">
                   {subjects.reduce((acc, subject) => acc + subject.topics_count, 0)}
                 </p>
               </div>
@@ -134,11 +135,11 @@ const Dashboard = () => {
           <div className="card-body">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <FileText className="h-8 w-8 text-blue-600" />
+                <FileText className="h-8 w-8 text-blue-500" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Subtemas</p>
-                <p className="text-2xl font-semibold text-gray-900">
+                <p className="text-sm font-medium text-neutral-400">Total Subtemas</p>
+                <p className="text-2xl font-semibold text-neutral-100">
                   {subjects.reduce((acc, subject) => acc + subject.subtopics_count, 0)}
                 </p>
               </div>
@@ -150,9 +151,9 @@ const Dashboard = () => {
       {/* Subjects Grid */}
       {subjects.length === 0 ? (
         <div className="text-center py-12">
-          <BookOpen className="mx-auto h-12 w-12 text-gray-400" />
-          <h3 className="mt-2 text-sm font-medium text-gray-900">No hay materias</h3>
-          <p className="mt-1 text-sm text-gray-500">
+          <BookOpen className="mx-auto h-12 w-12 text-neutral-500" />
+          <h3 className="mt-2 text-sm font-medium text-neutral-100">No hay materias</h3>
+          <p className="mt-1 text-sm text-neutral-400">
             Comienza creando tu primera materia universitaria.
           </p>
           <div className="mt-6">
@@ -179,10 +180,10 @@ const Dashboard = () => {
                       {subject.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-semibold text-gray-900 truncate">
+                      <h3 className="text-lg font-semibold text-neutral-100 truncate">
                         {subject.name}
                       </h3>
-                      <p className="text-sm text-gray-500 truncate">
+                      <p className="text-sm text-neutral-400 truncate">
                         {subject.description || 'Sin descripción'}
                       </p>
                     </div>
@@ -191,17 +192,17 @@ const Dashboard = () => {
                   <div className="relative">
                     <button
                       onClick={() => setShowDropdown(showDropdown === subject.id ? null : subject.id)}
-                      className="text-gray-400 hover:text-gray-600"
+                      className="text-neutral-400 hover:text-neutral-200"
                     >
                       <MoreVertical className="h-5 w-5" />
                     </button>
                     
                     {showDropdown === subject.id && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
+                      <div className="absolute right-0 mt-2 w-48 bg-neutral-800 rounded-md shadow-lg z-10 border border-neutral-700">
                         <div className="py-1">
                           <Link
                             to={`/subject/${subject.id}`}
-                            className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                            className="flex items-center px-4 py-2 text-sm text-neutral-200 hover:bg-neutral-700"
                             onClick={() => setShowDropdown(null)}
                           >
                             <Edit3 className="h-4 w-4 mr-3" />
@@ -209,14 +210,14 @@ const Dashboard = () => {
                           </Link>
                           <button
                             onClick={() => handleEditSubject(subject)}
-                            className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-200 hover:bg-neutral-700"
                           >
                             <Edit3 className="h-4 w-4 mr-3" />
                             Editar
                           </button>
                           <button
                             onClick={() => handleDeleteSubject(subject.id)}
-                            className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                            className="flex items-center w-full px-4 py-2 text-sm text-red-400 hover:bg-red-500/10"
                           >
                             <Trash2 className="h-4 w-4 mr-3" />
                             Eliminar
@@ -227,7 +228,7 @@ const Dashboard = () => {
                   </div>
                 </div>
                 
-                <div className="mt-4 flex items-center justify-between text-sm text-gray-500">
+                <div className="mt-4 flex items-center justify-between text-sm text-neutral-400">
                   <div className="flex items-center space-x-4">
                     <span className="flex items-center">
                       <FolderOpen className="h-4 w-4 mr-1" />

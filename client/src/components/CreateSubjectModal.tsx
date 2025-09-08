@@ -68,16 +68,16 @@ const CreateSubjectModal = ({ onClose, onSuccess }: CreateSubjectModalProps) => 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
-        
-        <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full">
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900">
+        <div className="fixed inset-0 bg-neutral-900/80" onClick={onClose} />
+
+        <div className="relative bg-neutral-800 rounded-lg shadow-xl max-w-md w-full border border-neutral-700">
+          <div className="flex items-center justify-between p-6 border-b border-neutral-700">
+            <h3 className="text-lg font-semibold text-neutral-100">
               Crear Nueva Materia
             </h3>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-neutral-400 hover:text-neutral-200"
             >
               <X className="h-6 w-6" />
             </button>
@@ -85,7 +85,7 @@ const CreateSubjectModal = ({ onClose, onSuccess }: CreateSubjectModalProps) => 
 
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="name" className="block text-sm font-medium text-neutral-300 mb-1">
                 Nombre de la Materia *
               </label>
               <input
@@ -100,7 +100,7 @@ const CreateSubjectModal = ({ onClose, onSuccess }: CreateSubjectModalProps) => 
             </div>
 
             <div>
-              <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="description" className="block text-sm font-medium text-neutral-300 mb-1">
                 Descripción
               </label>
               <textarea
@@ -114,7 +114,7 @@ const CreateSubjectModal = ({ onClose, onSuccess }: CreateSubjectModalProps) => 
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-neutral-300 mb-2">
                 Color de la Materia
               </label>
               <div className="flex flex-wrap gap-2">
@@ -124,16 +124,16 @@ const CreateSubjectModal = ({ onClose, onSuccess }: CreateSubjectModalProps) => 
                     type="button"
                     onClick={() => handleChange('color', color)}
                     className={`w-8 h-8 rounded-full border-2 transition-all ${
-                      formData.color === color 
-                        ? 'border-gray-400 scale-110' 
-                        : 'border-gray-200 hover:border-gray-300'
+                      formData.color === color
+                        ? 'border-neutral-400 scale-110'
+                        : 'border-neutral-600 hover:border-neutral-500'
                     }`}
                     style={{ backgroundColor: color }}
                     title={color}
                   />
                 ))}
               </div>
-              <div className="mt-2 flex items-center text-sm text-gray-500">
+              <div className="mt-2 flex items-center text-sm text-neutral-400">
                 <Palette className="h-4 w-4 mr-1" />
                 <span>Color seleccionado: {formData.color}</span>
               </div>

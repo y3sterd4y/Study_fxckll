@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { 
-  ArrowLeft, 
-  BookOpen, 
-  ChevronRight, 
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronRight,
   ChevronDown,
   FileText,
   Brain,
-  Save,
-  Edit3,
-  Trash2
+  PanelLeftClose,
+  PanelLeftOpen,
+  Book
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { subjectsApi, contentApi, Subject, Topic, Subtopic, SubSubtopic } from '../lib/api'
+import { subjectsApi } from '../lib/api'
+import type { Subject, Topic, SubSubtopic } from '../types'
 import ContentEditor from '../components/ContentEditor'
 import AIGenerator from '../components/AIGenerator'
 
@@ -24,12 +25,26 @@ const StudySpace = () => {
   const [expandedSubtopics, setExpandedSubtopics] = useState<Set<number>>(new Set())
   const [loading, setLoading] = useState(true)
   const [showAIGenerator, setShowAIGenerator] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   useEffect(() => {
     if (subjectId) {
       loadSubject(parseInt(subjectId))
     }
   }, [subjectId])
+
+  // Keyboard shortcut for toggling sidebar (Ctrl/Cmd + B)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
+        event.preventDefault()
+        toggleSidebar()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   const loadSubject = async (id: number) => {
     try {
@@ -70,6 +85,10 @@ const StudySpace = () => {
     setExpandedSubtopics(newExpanded)
   }
 
+  const toggleSidebar = () => {
+    setSidebarCollapsed(!sidebarCollapsed)
+  }
+
   const handleSubSubtopicSelect = (subSubtopic: SubSubtopic) => {
     setSelectedSubSubtopic(subSubtopic)
     setShowAIGenerator(false)
@@ -94,9 +113,9 @@ const StudySpace = () => {
   if (!subject) {
     return (
       <div className="text-center py-12">
-        <BookOpen className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">Materia no encontrada</h3>
-        <p className="mt-1 text-sm text-gray-500">
+        <BookOpen className="mx-auto h-12 w-12 text-neutral-500" />
+        <h3 className="mt-2 text-sm font-medium text-neutral-100">Materia no encontrada</h3>
+        <p className="mt-1 text-sm text-neutral-400">
           La materia que buscas no existe o ha sido eliminada.
         </p>
         <div className="mt-6">
@@ -112,55 +131,84 @@ const StudySpace = () => {
   return (
     <div className="h-[calc(100vh-8rem)] flex">
       {/* Sidebar */}
-      <div className="w-80 sidebar">
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex items-center space-x-3">
-            <Link
-              to="/"
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <div 
-              className="h-8 w-8 rounded-lg flex items-center justify-center text-white font-semibold text-sm"
-              style={{ backgroundColor: subject.color }}
-            >
-              {subject.name.charAt(0).toUpperCase()}
+      <div className={`sidebar transition-all duration-300 ease-in-out ${
+        sidebarCollapsed ? 'w-16' : 'w-80'
+      }`}>
+        <div className="p-4 border-b border-neutral-700">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <Link
+                to="/"
+                className="text-neutral-400 hover:text-neutral-200 transition-colors"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Link>
+              {!sidebarCollapsed && (
+                <>
+                  <div
+                    className="h-8 w-8 rounded-lg flex items-center justify-center text-white font-semibold text-sm"
+                    style={{ backgroundColor: subject.color }}
+                  >
+                    {subject.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h2 className="text-lg font-semibold text-neutral-100 truncate">
+                      {subject.name}
+                    </h2>
+                    <p className="text-sm text-neutral-400 truncate">
+                      {subject.description || 'Sin descripción'}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-lg font-semibold text-gray-900 truncate">
-                {subject.name}
-              </h2>
-              <p className="text-sm text-gray-500 truncate">
-                {subject.description || 'Sin descripción'}
-              </p>
-            </div>
+            <button
+              onClick={toggleSidebar}
+              className="text-neutral-400 hover:text-neutral-200 transition-colors p-1"
+              title={sidebarCollapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-5 w-5" />
+              ) : (
+                <PanelLeftClose className="h-5 w-5" />
+              )}
+            </button>
           </div>
         </div>
 
         <div className="p-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-medium text-gray-700">Temas y Subtemas</h3>
-            <span className="text-xs text-gray-500">
-              {subject.topics.reduce((acc, topic) => acc + topic.subtopics_count, 0)} subtemas
-            </span>
-          </div>
+          {!sidebarCollapsed && (
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-neutral-300">Temas y Subtemas</h3>
+              <span className="text-xs text-neutral-400">
+                {subject.topics.reduce((acc, topic) => acc + topic.subtopics_count, 0)} subtemas
+              </span>
+            </div>
+          )}
 
-          <nav className="space-y-1">
-            {subject.topics.length === 0 ? (
-              <div className="text-center py-8">
-                <FileText className="mx-auto h-8 w-8 text-gray-400" />
-                <p className="mt-2 text-sm text-gray-500">No hay temas</p>
-                <p className="text-xs text-gray-400">
-                  Ve a la gestión de la materia para agregar temas
-                </p>
+          {sidebarCollapsed ? (
+            <div className="flex flex-col items-center py-8 space-y-4">
+              <Book className="h-8 w-8 text-neutral-500" />
+              <div className="text-xs text-neutral-400 text-center">
+                {subject.topics.reduce((acc, topic) => acc + topic.subtopics_count, 0)} subtemas
               </div>
-            ) : (
+            </div>
+          ) : (
+            <nav className="space-y-1">
+              {subject.topics.length === 0 ? (
+                <div className="text-center py-8">
+                  <FileText className="mx-auto h-8 w-8 text-neutral-500" />
+                  <p className="mt-2 text-sm text-neutral-400">No hay temas</p>
+                  <p className="text-xs text-neutral-500">
+                    Ve a la gestión de la materia para agregar temas
+                  </p>
+                </div>
+              ) : (
               subject.topics.map((topic) => (
                 <div key={topic.id}>
                   <button
                     onClick={() => toggleTopic(topic.id)}
-                    className="w-full flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors"
+                    className="w-full flex items-center justify-between px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-700 rounded-md transition-colors"
                   >
                     <div className="flex items-center space-x-2">
                       {expandedTopics.has(topic.id) ? (
@@ -170,7 +218,7 @@ const StudySpace = () => {
                       )}
                       <span className="font-medium">{topic.title}</span>
                     </div>
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-neutral-400">
                       {topic.subtopics_count}
                     </span>
                   </button>
@@ -181,7 +229,7 @@ const StudySpace = () => {
                         <div key={subtopic.id}>
                           <button
                             onClick={() => toggleSubtopic(subtopic.id)}
-                            className="w-full flex items-center justify-between px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 rounded-md transition-colors"
+                            className="w-full flex items-center justify-between px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-700 rounded-md transition-colors"
                           >
                             <div className="flex items-center space-x-2">
                               {expandedSubtopics.has(subtopic.id) ? (
@@ -191,7 +239,7 @@ const StudySpace = () => {
                               )}
                               <span className="truncate">{subtopic.title}</span>
                             </div>
-                            <span className="text-xs text-gray-500">
+                            <span className="text-xs text-neutral-500">
                               {subtopic.sub_subtopics_count}
                             </span>
                           </button>
@@ -204,8 +252,8 @@ const StudySpace = () => {
                                   onClick={() => handleSubSubtopicSelect(subSubtopic)}
                                   className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors ${
                                     selectedSubSubtopic?.id === subSubtopic.id
-                                      ? 'bg-primary-50 text-primary-700 border-r-2 border-primary-600'
-                                      : 'text-gray-600 hover:bg-gray-50'
+                                      ? 'bg-primary-500/10 text-primary-300 border-r-2 border-primary-500'
+                                      : 'text-neutral-400 hover:bg-neutral-700'
                                   }`}
                                 >
                                   <div className="flex items-center space-x-2">
@@ -226,7 +274,8 @@ const StudySpace = () => {
                 </div>
               ))
             )}
-          </nav>
+            </nav>
+          )}
         </div>
       </div>
 
@@ -235,13 +284,13 @@ const StudySpace = () => {
         {selectedSubSubtopic ? (
           <>
             {/* Header */}
-            <div className="border-b border-gray-200 bg-white px-6 py-4">
+            <div className="border-b border-neutral-700 bg-neutral-800 px-6 py-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h1 className="text-xl font-semibold text-gray-900">
+                  <h1 className="text-xl font-semibold text-neutral-100">
                     {selectedSubSubtopic.title}
                   </h1>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-neutral-400 mt-1">
                     {selectedSubSubtopic.description || 'Sin descripción'}
                   </p>
                 </div>
@@ -268,11 +317,11 @@ const StudySpace = () => {
         ) : (
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center">
-              <FileText className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900">
+              <FileText className="mx-auto h-12 w-12 text-neutral-500" />
+              <h3 className="mt-2 text-sm font-medium text-neutral-100">
                 Selecciona un sub-subtema
               </h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm text-neutral-400">
                 Elige un sub-subtema de la barra lateral para comenzar a estudiar
               </p>
             </div>

@@ -57,16 +57,16 @@ const CreateTopicModal = ({ subjectId, onClose, onSuccess }: CreateTopicModalPro
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75" onClick={onClose} />
-        
-        <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full">
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900">
+        <div className="fixed inset-0 bg-neutral-900/80" onClick={onClose} />
+
+        <div className="relative bg-neutral-800 rounded-lg shadow-xl max-w-md w-full border border-neutral-700">
+          <div className="flex items-center justify-between p-6 border-b border-neutral-700">
+            <h3 className="text-lg font-semibold text-neutral-100">
               Crear Nuevo Tema
             </h3>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-neutral-400 hover:text-neutral-200"
             >
               <X className="h-6 w-6" />
             </button>
@@ -74,7 +74,7 @@ const CreateTopicModal = ({ subjectId, onClose, onSuccess }: CreateTopicModalPro
 
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
             <div>
-              <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="title" className="block text-sm font-medium text-neutral-300 mb-1">
                 Título del Tema *
               </label>
               <input
@@ -89,7 +89,7 @@ const CreateTopicModal = ({ subjectId, onClose, onSuccess }: CreateTopicModalPro
             </div>
 
             <div>
-              <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="description" className="block text-sm font-medium text-neutral-300 mb-1">
                 Descripción
               </label>
               <textarea
@@ -103,7 +103,7 @@ const CreateTopicModal = ({ subjectId, onClose, onSuccess }: CreateTopicModalPro
             </div>
 
             <div>
-              <label htmlFor="order_index" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="order_index" className="block text-sm font-medium text-neutral-300 mb-1">
                 Orden
               </label>
               <input
@@ -115,7 +115,7 @@ const CreateTopicModal = ({ subjectId, onClose, onSuccess }: CreateTopicModalPro
                 min="0"
                 placeholder="0"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-neutral-400 mt-1">
                 Los temas se ordenarán según este número (menor = primero)
               </p>
             </div>
