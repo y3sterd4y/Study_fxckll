@@ -13,7 +13,8 @@ import {
   Upload
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { subjectsApi, topicsApi, subtopicsApi, Subject, Topic, Subtopic } from '../lib/api'
+import { subjectsApi, topicsApi, subtopicsApi } from '../lib/api'
+import type { Subject, Topic, Subtopic } from '../types'
 import CreateTopicModal from '../components/CreateTopicModal'
 import CreateSubtopicModal from '../components/CreateSubtopicModal'
 import EditTopicModal from '../components/EditTopicModal'
@@ -118,10 +119,10 @@ const SubjectDetail = () => {
 
   if (!subject) {
     return (
-      <div className="text-center py-12">
-        <BookOpen className="mx-auto h-12 w-12 text-gray-400" />
-        <h3 className="mt-2 text-sm font-medium text-gray-900">Materia no encontrada</h3>
-        <p className="mt-1 text-sm text-gray-500">
+      <div className="text-center py-12 text-neutral-400">
+        <BookOpen className="mx-auto h-12 w-12" />
+        <h3 className="mt-2 text-sm font-medium text-neutral-100">Materia no encontrada</h3>
+        <p className="mt-1 text-sm">
           La materia que buscas no existe o ha sido eliminada.
         </p>
         <div className="mt-6">
@@ -141,7 +142,7 @@ const SubjectDetail = () => {
         <div className="flex items-center space-x-4">
           <Link
             to="/"
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="text-neutral-500 hover:text-neutral-300 transition-colors"
           >
             <ArrowLeft className="h-6 w-6" />
           </Link>
@@ -153,8 +154,8 @@ const SubjectDetail = () => {
               {subject.name.charAt(0).toUpperCase()}
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">{subject.name}</h1>
-              <p className="text-gray-600">{subject.description || 'Sin descripción'}</p>
+              <h1 className="text-2xl font-bold text-neutral-100">{subject.name}</h1>
+              <p className="text-neutral-400">{subject.description || 'Sin descripción'}</p>
             </div>
           </div>
         </div>
@@ -189,11 +190,11 @@ const SubjectDetail = () => {
           <div className="card-body">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <FolderOpen className="h-8 w-8 text-primary-600" />
+                <FolderOpen className="h-8 w-8 text-primary-500" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Temas</p>
-                <p className="text-2xl font-semibold text-gray-900">{subject.topics.length}</p>
+                <p className="text-sm font-medium text-neutral-400">Total Temas</p>
+                <p className="text-2xl font-semibold text-neutral-100">{subject.topics.length}</p>
               </div>
             </div>
           </div>
@@ -203,11 +204,11 @@ const SubjectDetail = () => {
           <div className="card-body">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <FileText className="h-8 w-8 text-green-600" />
+                <FileText className="h-8 w-8 text-green-500" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Subtemas</p>
-                <p className="text-2xl font-semibold text-gray-900">
+                <p className="text-sm font-medium text-neutral-400">Total Subtemas</p>
+                <p className="text-2xl font-semibold text-neutral-100">
                   {subject.topics.reduce((acc, topic) => acc + topic.subtopics_count, 0)}
                 </p>
               </div>
@@ -219,11 +220,11 @@ const SubjectDetail = () => {
           <div className="card-body">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <Calendar className="h-8 w-8 text-blue-600" />
+                <Calendar className="h-8 w-8 text-blue-500" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Creada</p>
-                <p className="text-2xl font-semibold text-gray-900">
+                <p className="text-sm font-medium text-neutral-400">Creada</p>
+                <p className="text-2xl font-semibold text-neutral-100">
                   {formatDate(subject.created_at)}
                 </p>
               </div>
@@ -234,10 +235,10 @@ const SubjectDetail = () => {
 
       {/* Topics List */}
       {subject.topics.length === 0 ? (
-        <div className="text-center py-12">
-          <FolderOpen className="mx-auto h-12 w-12 text-gray-400" />
-          <h3 className="mt-2 text-sm font-medium text-gray-900">No hay temas</h3>
-          <p className="mt-1 text-sm text-gray-500">
+        <div className="text-center py-12 rounded-lg bg-neutral-800/50">
+          <FolderOpen className="mx-auto h-12 w-12 text-neutral-500" />
+          <h3 className="mt-2 text-sm font-medium text-neutral-200">No hay temas</h3>
+          <p className="mt-1 text-sm text-neutral-400">
             Comienza agregando temas a esta materia.
           </p>
           <div className="mt-6">
@@ -257,19 +258,19 @@ const SubjectDetail = () => {
               <div className="card-header">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <FolderOpen className="h-5 w-5 text-primary-600" />
+                    <FolderOpen className="h-5 w-5 text-primary-500" />
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">
+                      <h3 className="text-lg font-semibold text-neutral-100">
                         {topic.title}
                       </h3>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-neutral-400">
                         {topic.description || 'Sin descripción'}
                       </p>
                     </div>
                   </div>
                   
                   <div className="flex items-center space-x-2">
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-neutral-400">
                       {topic.subtopics_count} subtemas
                     </span>
                     <div className="relative">
@@ -279,17 +280,17 @@ const SubjectDetail = () => {
                             ? null 
                             : { type: 'topic', id: topic.id }
                         )}
-                        className="text-gray-400 hover:text-gray-600"
+                        className="text-neutral-500 hover:text-neutral-300"
                       >
                         <MoreVertical className="h-5 w-5" />
                       </button>
                       
                       {showDropdown?.type === 'topic' && showDropdown?.id === topic.id && (
-                        <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
+                        <div className="absolute right-0 mt-2 w-48 bg-neutral-800 rounded-md shadow-lg z-10 border border-neutral-700">
                           <div className="py-1">
                             <button
                               onClick={() => handleEditTopic(topic)}
-                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                              className="flex items-center w-full px-4 py-2 text-sm text-neutral-200 hover:bg-neutral-700"
                             >
                               <Edit3 className="h-4 w-4 mr-3" />
                               Editar Tema
@@ -300,14 +301,14 @@ const SubjectDetail = () => {
                                 setShowCreateSubtopicModal(true)
                                 setShowDropdown(null)
                               }}
-                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                              className="flex items-center w-full px-4 py-2 text-sm text-neutral-200 hover:bg-neutral-700"
                             >
                               <Plus className="h-4 w-4 mr-3" />
                               Agregar Subtema
                             </button>
                             <button
                               onClick={() => handleDeleteTopic(topic.id)}
-                              className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                              className="flex items-center w-full px-4 py-2 text-sm text-red-500 hover:bg-red-500/10"
                             >
                               <Trash2 className="h-4 w-4 mr-3" />
                               Eliminar Tema
@@ -324,14 +325,14 @@ const SubjectDetail = () => {
                 <div className="card-body pt-0">
                   <div className="space-y-2">
                     {topic.subtopics.map((subtopic) => (
-                      <div key={subtopic.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <div key={subtopic.id} className="flex items-center justify-between p-3 bg-neutral-800/70 rounded-lg">
                         <div className="flex items-center space-x-3">
-                          <FileText className="h-4 w-4 text-gray-400" />
+                          <FileText className="h-4 w-4 text-neutral-400" />
                           <div>
-                            <h4 className="text-sm font-medium text-gray-900">
+                            <h4 className="text-sm font-medium text-neutral-200">
                               {subtopic.title}
                             </h4>
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-neutral-500">
                               {subtopic.description || 'Sin descripción'}
                             </p>
                           </div>
@@ -348,17 +349,17 @@ const SubjectDetail = () => {
                                   ? null 
                                   : { type: 'subtopic', id: subtopic.id }
                               )}
-                              className="text-gray-400 hover:text-gray-600"
+                              className="text-neutral-500 hover:text-neutral-300"
                             >
                               <MoreVertical className="h-4 w-4" />
                             </button>
                             
                             {showDropdown?.type === 'subtopic' && showDropdown?.id === subtopic.id && (
-                              <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
+                              <div className="absolute right-0 mt-2 w-48 bg-neutral-800 rounded-md shadow-lg z-10 border border-neutral-700">
                                 <div className="py-1">
                                   <Link
                                     to={`/study/${subject.id}`}
-                                    className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                                    className="flex items-center px-4 py-2 text-sm text-neutral-200 hover:bg-neutral-700"
                                     onClick={() => setShowDropdown(null)}
                                   >
                                     <BookOpen className="h-4 w-4 mr-3" />
@@ -366,14 +367,14 @@ const SubjectDetail = () => {
                                   </Link>
                                   <button
                                     onClick={() => handleEditSubtopic(subtopic)}
-                                    className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                                    className="flex items-center w-full px-4 py-2 text-sm text-neutral-200 hover:bg-neutral-700"
                                   >
                                     <Edit3 className="h-4 w-4 mr-3" />
                                     Editar Subtema
                                   </button>
                                   <button
                                     onClick={() => handleDeleteSubtopic(subtopic.id)}
-                                    className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                                    className="flex items-center w-full px-4 py-2 text-sm text-red-500 hover:bg-red-500/10"
                                   >
                                     <Trash2 className="h-4 w-4 mr-3" />
                                     Eliminar Subtema

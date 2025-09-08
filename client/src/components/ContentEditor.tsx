@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { Save, Eye, Edit3, Trash2, RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { contentApi, SubSubtopic, Content } from '../lib/api'
+import { contentApi } from '../lib/api'
+import type { SubSubtopic, Content } from '../types'
 import MonacoEditor from '@monaco-editor/react'
 import ReactMarkdown from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { tomorrow } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
 interface ContentEditorProps {
   subSubtopic: SubSubtopic
@@ -39,7 +40,6 @@ const ContentEditor = ({ subSubtopic, onContentSaved }: ContentEditorProps) => {
         setPermanentContent(data.permanent_content || null)
         setTemporaryContent(data.temporary_content || null)
         
-        // Priorizar contenido temporal sobre permanente
         const currentContent = data.temporary_content?.content_text || 
                               data.permanent_content?.content_text || 
                               ''
@@ -134,17 +134,17 @@ const ContentEditor = ({ subSubtopic, onContentSaved }: ContentEditorProps) => {
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col bg-neutral-800 text-neutral-200">
       {/* Toolbar */}
-      <div className="border-b border-gray-200 bg-white px-4 py-3">
+      <div className="border-b border-neutral-700 bg-neutral-800 px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <button
               onClick={() => setViewMode('edit')}
               className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
                 viewMode === 'edit'
-                  ? 'bg-primary-100 text-primary-700'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-primary-500/20 text-primary-300'
+                  : 'text-neutral-400 hover:text-neutral-200'
               }`}
             >
               <Edit3 className="h-4 w-4 mr-1 inline" />
@@ -154,8 +154,8 @@ const ContentEditor = ({ subSubtopic, onContentSaved }: ContentEditorProps) => {
               onClick={() => setViewMode('preview')}
               className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
                 viewMode === 'preview'
-                  ? 'bg-primary-100 text-primary-700'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-primary-500/20 text-primary-300'
+                  : 'text-neutral-400 hover:text-neutral-200'
               }`}
             >
               <Eye className="h-4 w-4 mr-1 inline" />
@@ -205,22 +205,22 @@ const ContentEditor = ({ subSubtopic, onContentSaved }: ContentEditorProps) => {
         </div>
 
         {/* Status indicators */}
-        <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500">
+        <div className="flex items-center space-x-4 mt-2 text-xs text-neutral-400">
           {temporaryContent && (
             <span className="flex items-center">
-              <div className="h-2 w-2 bg-yellow-400 rounded-full mr-1"></div>
+              <div className="h-2 w-2 bg-yellow-400 rounded-full mr-2"></div>
               Contenido temporal
             </span>
           )}
           {permanentContent && (
             <span className="flex items-center">
-              <div className="h-2 w-2 bg-green-400 rounded-full mr-1"></div>
+              <div className="h-2 w-2 bg-green-400 rounded-full mr-2"></div>
               Contenido guardado
             </span>
           )}
           {hasChanges && (
-            <span className="flex items-center text-orange-600">
-              <div className="h-2 w-2 bg-orange-400 rounded-full mr-1"></div>
+            <span className="flex items-center text-orange-400">
+              <div className="h-2 w-2 bg-orange-400 rounded-full mr-2"></div>
               Cambios sin guardar
             </span>
           )}
@@ -235,7 +235,7 @@ const ContentEditor = ({ subSubtopic, onContentSaved }: ContentEditorProps) => {
             language="markdown"
             value={content}
             onChange={(value) => setContent(value || '')}
-            theme="vs-light"
+            theme="vs-dark"
             options={{
               minimap: { enabled: false },
               wordWrap: 'on',
@@ -248,43 +248,42 @@ const ContentEditor = ({ subSubtopic, onContentSaved }: ContentEditorProps) => {
               padding: { top: 16, bottom: 16 },
               fontSize: 14,
               fontFamily: 'JetBrains Mono, monospace',
+              background: '#1E1E1E',
             }}
           />
         ) : (
-          <div className="h-full overflow-y-auto p-6">
+          <div className="h-full overflow-y-auto p-6 bg-neutral-900 markdown-content">
             {content.trim() ? (
-              <div className="markdown-content">
-                <ReactMarkdown
-                  components={{
-                    code({ node, inline, className, children, ...props }) {
-                      const match = /language-(\w+)/.exec(className || '')
-                      return !inline && match ? (
-                        <SyntaxHighlighter
-                          style={tomorrow}
-                          language={match[1]}
-                          PreTag="div"
-                          {...props}
-                        >
-                          {String(children).replace(/\n$/, '')}
-                        </SyntaxHighlighter>
-                      ) : (
-                        <code className={className} {...props}>
-                          {children}
-                        </code>
-                      )
-                    },
-                  }}
-                >
-                  {content}
-                </ReactMarkdown>
-              </div>
+              <ReactMarkdown
+                components={{
+                  code({ node, inline, className, children, ...props }) {
+                    const match = /language-(\w+)/.exec(className || '')
+                    return !inline && match ? (
+                      <SyntaxHighlighter
+                        style={vscDarkPlus}
+                        language={match[1]}
+                        PreTag="div"
+                        {...props}
+                      >
+                        {String(children).replace(/\n$/, '')}
+                      </SyntaxHighlighter>
+                    ) : (
+                      <code className={className} {...props}>
+                        {children}
+                      </code>
+                    )
+                  },
+                }}
+              >
+                {content}
+              </ReactMarkdown>
             ) : (
               <div className="text-center py-12">
-                <Edit3 className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-sm font-medium text-gray-900">
+                <Edit3 className="mx-auto h-12 w-12 text-neutral-500" />
+                <h3 className="mt-2 text-sm font-medium text-neutral-200">
                   Sin contenido
                 </h3>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-neutral-400">
                   Este subtema no tiene contenido aún. Usa el editor para agregar contenido o genera contenido con IA.
                 </p>
               </div>

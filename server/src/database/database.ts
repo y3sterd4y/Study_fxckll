@@ -1,17 +1,14 @@
 import sqlite3 from 'sqlite3';
-import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
 
 class Database {
-  private db: sqlite3.Database;
+  private db: sqlite3.Database | null = null;
   private dbPath: string;
 
   constructor() {
     this.dbPath = path.join(__dirname, '../../data/study_ai.db');
     this.ensureDataDirectory();
-    this.db = new sqlite3.Database(this.dbPath);
-    this.initializeDatabase();
   }
 
   private ensureDataDirectory(): void {
@@ -21,25 +18,41 @@ class Database {
     }
   }
 
-  private async initializeDatabase(): Promise<void> {
-    const schemaPath = path.join(__dirname, 'schema.sql');
-    const schema = fs.readFileSync(schemaPath, 'utf8');
-    
-    // Ejecutar el schema SQL
-    const statements = schema.split(';').filter(stmt => stmt.trim());
-    for (const statement of statements) {
-      if (statement.trim()) {
-        await this.run(statement.trim());
-      }
+  public async initialize(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.db = new sqlite3.Database(this.dbPath, async (err) => {
+        if (err) {
+          console.error('Error al conectar con la base de datos', err);
+          return reject(err);
+        }
+        console.log('Conectado a la base de datos SQLite.');
+
+        try {
+          const schemaPath = path.join(__dirname, 'schema.sql');
+          const schema = fs.readFileSync(schemaPath, 'utf8');
+          
+          await this.exec(schema);
+          console.log('✅ Base de datos inicializada correctamente');
+          resolve();
+        } catch (initError) {
+          console.error('Error al inicializar la base de datos:', initError);
+          reject(initError);
+        }
+      });
+    });
+  }
+
+  private checkDb(): void {
+    if (!this.db) {
+      throw new Error('La base de datos no está inicializada. Llama a initialize() primero.');
     }
-    
-    console.log('✅ Base de datos inicializada correctamente');
   }
 
   // Métodos para ejecutar consultas
   public async run(sql: string, params: any[] = []): Promise<sqlite3.RunResult> {
+    this.checkDb();
     return new Promise((resolve, reject) => {
-      this.db.run(sql, params, function(err) {
+      this.db!.run(sql, params, function(err) {
         if (err) {
           reject(err);
         } else {
@@ -50,8 +63,9 @@ class Database {
   }
 
   public async get(sql: string, params: any[] = []): Promise<any> {
+    this.checkDb();
     return new Promise((resolve, reject) => {
-      this.db.get(sql, params, (err, row) => {
+      this.db!.get(sql, params, (err, row) => {
         if (err) {
           reject(err);
         } else {
@@ -62,8 +76,9 @@ class Database {
   }
 
   public async all(sql: string, params: any[] = []): Promise<any[]> {
+    this.checkDb();
     return new Promise((resolve, reject) => {
-      this.db.all(sql, params, (err, rows) => {
+      this.db!.all(sql, params, (err, rows) => {
         if (err) {
           reject(err);
         } else {
@@ -73,8 +88,21 @@ class Database {
     });
   }
 
-  // Métodos específicos para la aplicación
-  public async getSubjects(): Promise<any[]> {
+  public async exec(sql: string): Promise<void> {
+    this.checkDb();
+    return new Promise((resolve, reject) => {
+      this.db!.exec(sql, (err) => {
+        if (err) {
+          reject(err);
+        } else {
+          resolve();
+        }
+      });
+    });
+  }
+
+  // Métodos específicos de la aplicación
+    public async getSubjects(): Promise<any[]> {
     return await this.all(`
       SELECT s.*, 
              COUNT(t.id) as topics_count,
@@ -103,7 +131,6 @@ class Database {
       ORDER BY t.order_index, t.created_at
     `, [subjectId]);
 
-    // Obtener subtemas para cada tema
     for (const topic of topics) {
       topic.subtopics = await this.all(`
         SELECT st.*, 
@@ -115,15 +142,11 @@ class Database {
         ORDER BY st.order_index, st.created_at
       `, [topic.id]);
 
-      // Obtener sub-subtemas para cada subtema
       for (const subtopic of topic.subtopics) {
+        // REVERT: Remove the 'has_content' logic and return to the simple query.
         subtopic.sub_subtopics = await this.all(`
-          SELECT sst.*, 
-                 c.id as content_id,
-                 c.content_text,
-                 c.is_temporary
+          SELECT sst.*
           FROM sub_subtopics sst
-          LEFT JOIN content c ON sst.id = c.sub_subtopic_id AND c.is_temporary = 0
           WHERE sst.subtopic_id = ?
           ORDER BY sst.order_index, sst.created_at
         `, [subtopic.id]);
@@ -157,10 +180,7 @@ class Database {
   }
 
   public async saveTemporaryContent(subSubtopicId: number, content: string): Promise<void> {
-    // Eliminar contenido temporal existente
     await this.run('DELETE FROM content WHERE sub_subtopic_id = ? AND is_temporary = 1', [subSubtopicId]);
-    
-    // Insertar nuevo contenido temporal
     await this.run(`
       INSERT INTO content (sub_subtopic_id, content_text, content_type, ai_generated, is_temporary)
       VALUES (?, ?, 'markdown', 1, 1)
@@ -168,13 +188,8 @@ class Database {
   }
 
   public async savePermanentContent(subSubtopicId: number, content: string): Promise<void> {
-    // Eliminar contenido temporal
     await this.run('DELETE FROM content WHERE sub_subtopic_id = ? AND is_temporary = 1', [subSubtopicId]);
-    
-    // Eliminar contenido permanente existente
     await this.run('DELETE FROM content WHERE sub_subtopic_id = ? AND is_temporary = 0', [subSubtopicId]);
-    
-    // Insertar nuevo contenido permanente
     await this.run(`
       INSERT INTO content (sub_subtopic_id, content_text, content_type, ai_generated, is_temporary)
       VALUES (?, ?, 'markdown', 1, 0)
@@ -182,18 +197,41 @@ class Database {
   }
 
   public async getAIConfig(): Promise<any> {
-    return await this.get('SELECT * FROM ai_config ORDER BY created_at DESC LIMIT 1');
+    const config = await this.get('SELECT * FROM ai_config ORDER BY id DESC LIMIT 1');
+    if (config) {
+      return config;
+    }
+    return {
+      provider: 'google',
+      api_key: '',
+      model: 'gemini-1.5-pro-latest',
+      max_tokens: 4096,
+      temperature: 0.7,
+      base_url: ''
+    };
   }
 
   public async saveAIConfig(config: any): Promise<void> {
+    await this.run('DELETE FROM ai_config');
+    
+    const { provider, api_key, model, max_tokens, temperature, base_url } = config;
     await this.run(`
-      INSERT INTO ai_config (api_key, model, max_tokens, temperature)
-      VALUES (?, ?, ?, ?)
-    `, [config.apiKey, config.model, config.maxTokens, config.temperature]);
+      INSERT INTO ai_config (provider, api_key, model, max_tokens, temperature, base_url, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    `, [provider, api_key, model, max_tokens, temperature, base_url]);
   }
 
-  public close(): void {
-    this.db.close();
+  public close(): Promise<void> {
+    this.checkDb();
+    return new Promise((resolve, reject) => {
+      this.db!.close((err) => {
+        if (err) {
+          reject(err);
+        } else {
+          resolve();
+        }
+      });
+    });
   }
 }
 

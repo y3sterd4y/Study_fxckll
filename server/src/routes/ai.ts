@@ -1,337 +1,193 @@
 import express from 'express';
 import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import database from '../database/database';
 import Joi from 'joi';
 
 const router = express.Router();
 
-// Esquemas de validación
+// --- Tipos para validación --- //
+type ImprovementType = 'expand' | 'simplify' | 'add_examples' | 'add_exercises';
+
+// --- Esquemas de Validación --- //
 const generateContentSchema = Joi.object({
   sub_subtopic_id: Joi.number().integer().positive().required(),
   prompt: Joi.string().min(10).max(1000).optional(),
   language: Joi.string().valid('es', 'en').default('es')
 });
 
-const saveAIConfigSchema = Joi.object({
-  apiKey: Joi.string().min(20).required(),
-  model: Joi.string().valid('gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo-preview').default('gpt-3.5-turbo'),
-  maxTokens: Joi.number().integer().min(100).max(4000).default(2000),
-  temperature: Joi.number().min(0).max(2).default(0.7)
+const improveContentSchema = Joi.object({
+  sub_subtopic_id: Joi.number().integer().positive().required(),
+  current_content: Joi.string().required(),
+  improvement_type: Joi.string().valid('expand', 'simplify', 'add_examples', 'add_exercises').required(),
+  language: Joi.string().valid('es', 'en').default('es')
 });
 
-// GET /api/ai/config - Obtener configuración de IA
+// FINAL FIX: The .uri() validation was too strict and failed on empty strings. Removed it.
+const saveAIConfigSchema = Joi.object({
+  provider: Joi.string().valid('google', 'openrouter').required(),
+  api_key: Joi.string().trim().allow('').default(''),
+  model: Joi.string().trim().allow('').default('gemini-1.5-pro-latest'),
+  max_tokens: Joi.number().integer().min(100).max(16000).default(4096),
+  temperature: Joi.number().min(0).max(2).default(0.7),
+  base_url: Joi.string().trim().allow('').default('') // The strict .uri() validation was the cause of the 400 error.
+});
+
+// --- Rutas de Configuración --- //
+
 router.get('/config', async (req, res) => {
   try {
     const config = await database.getAIConfig();
-    
-    res.json({
-      success: true,
-      data: config || {
-        apiKey: '',
-        model: 'gpt-3.5-turbo',
-        maxTokens: 2000,
-        temperature: 0.7
-      }
-    });
+    res.json({ success: true, data: config });
   } catch (error) {
     console.error('Error obteniendo configuración de IA:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Error al obtener la configuración de IA'
-    });
+    res.status(500).json({ success: false, error: 'Error al obtener la configuración de IA' });
   }
 });
 
-// POST /api/ai/config - Guardar configuración de IA
 router.post('/config', async (req, res) => {
   try {
     const { error, value } = saveAIConfigSchema.validate(req.body);
     
     if (error) {
-      return res.status(400).json({
-        success: false,
-        error: 'Datos inválidos',
-        details: error.details[0].message
-      });
+      console.error("Joi validation failed:", error.details[0].message);
+      return res.status(400).json({ success: false, error: 'Datos inválidos', details: error.details[0].message });
     }
 
     await database.saveAIConfig(value);
+    res.json({ success: true, message: 'Configuración de IA guardada exitosamente' });
 
-    res.json({
-      success: true,
-      message: 'Configuración de IA guardada exitosamente'
-    });
   } catch (error) {
     console.error('Error guardando configuración de IA:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Error al guardar la configuración de IA'
-    });
+    res.status(500).json({ success: false, error: 'Error al guardar la configuración de IA' });
   }
 });
 
-// POST /api/ai/generate - Generar contenido con IA
+// --- Rutas de Generación de Contenido --- //
+
+const getSubSubtopicInfo = (id: number) => {
+  return database.get(`
+    SELECT sst.*, st.title as subtopic_title, t.title as topic_title, s.name as subject_name
+    FROM sub_subtopics sst
+    JOIN subtopics st ON sst.subtopic_id = st.id
+    JOIN topics t ON st.topic_id = t.id
+    JOIN subjects s ON t.subject_id = s.id
+    WHERE sst.id = ?
+  `, [id]);
+};
+
+const getSystemPrompt = (language: string) => language === 'es'
+  ? `Eres un tutor universitario experto. Tu tarea es crear contenido educativo detallado y bien estructurado en formato Markdown para estudiantes universitarios.\n\nINSTRUCCIONES:\n- Usa formato Markdown (títulos, listas, negritas, etc.)\n- El contenido debe ser académico pero accesible.\n- Incluye ejemplos prácticos cuando sea apropiado.\n- Estructura el contenido de manera lógica: Introducción, Conceptos Clave, Ejemplos, Resumen.`
+  : `You are an expert university tutor. Your task is to create detailed, well-structured educational content in Markdown for university students.\n\nINSTRUCTIONS:\n- Use Markdown format (headings, lists, bold, etc.)\n- The content should be academic yet accessible.\n- Include practical examples where appropriate.\n- Structure the content logically: Introduction, Key Concepts, Examples, Summary.`;
+
 router.post('/generate', async (req, res) => {
   try {
     const { error, value } = generateContentSchema.validate(req.body);
-    
-    if (error) {
-      return res.status(400).json({
-        success: false,
-        error: 'Datos inválidos',
-        details: error.details[0].message
-      });
-    }
+    if (error) return res.status(400).json({ success: false, error: 'Datos inválidos', details: error.details[0].message });
 
-    // Obtener configuración de IA
     const aiConfig = await database.getAIConfig();
-    
-    if (!aiConfig || !aiConfig.api_key) {
-      return res.status(400).json({
-        success: false,
-        error: 'Configuración de IA no encontrada. Por favor, configura tu API key primero.'
-      });
-    }
+    if (!aiConfig?.api_key) return res.status(400).json({ success: false, error: 'Configuración de IA no encontrada o API key no definida.' });
 
-    // Obtener información del sub-subtema
-    const subSubtopicInfo = await database.get(`
-      SELECT sst.*, st.title as subtopic_title, t.title as topic_title, s.name as subject_name
-      FROM sub_subtopics sst
-      JOIN subtopics st ON sst.subtopic_id = st.id
-      JOIN topics t ON st.topic_id = t.id
-      JOIN subjects s ON t.subject_id = s.id
-      WHERE sst.id = ?
-    `, [value.sub_subtopic_id]);
+    const subSubtopicInfo = await getSubSubtopicInfo(value.sub_subtopic_id);
+    if (!subSubtopicInfo) return res.status(404).json({ success: false, error: 'Sub-subtema no encontrado' });
 
-    if (!subSubtopicInfo) {
-      return res.status(404).json({
-        success: false,
-        error: 'Sub-subtema no encontrado'
-      });
-    }
-
-    // Inicializar OpenAI
-    const openai = new OpenAI({
-      apiKey: aiConfig.api_key
-    });
-
-    // Crear prompt personalizado
-    const systemPrompt = value.language === 'es' 
-      ? `Eres un tutor universitario experto. Tu tarea es crear contenido educativo detallado y bien estructurado en formato Markdown para estudiantes universitarios.
-
-INSTRUCCIONES:
-- Usa formato Markdown para estructurar el contenido
-- Incluye títulos, subtítulos, listas, código si es necesario
-- El contenido debe ser académico pero accesible
-- Incluye ejemplos prácticos cuando sea apropiado
-- Usa emojis moderadamente para hacer el contenido más atractivo
-- Estructura el contenido de manera lógica y progresiva
-- Incluye secciones como: Introducción, Conceptos Clave, Ejemplos, Ejercicios, Resumen
-
-FORMATO REQUERIDO:
-- Usa # para títulos principales
-- Usa ## para subtítulos
-- Usa ### para subsecciones
-- Usa **texto** para negritas
-- Usa *texto* para cursivas
-- Usa - para listas
-- Usa \`\`\` para bloques de código
-- Usa > para citas o notas importantes`
-
-      : `You are an expert university tutor. Your task is to create detailed and well-structured educational content in Markdown format for university students.
-
-INSTRUCTIONS:
-- Use Markdown format to structure the content
-- Include titles, subtitles, lists, code if necessary
-- Content should be academic but accessible
-- Include practical examples when appropriate
-- Use emojis moderately to make content more attractive
-- Structure content logically and progressively
-- Include sections like: Introduction, Key Concepts, Examples, Exercises, Summary
-
-REQUIRED FORMAT:
-- Use # for main titles
-- Use ## for subtitles
-- Use ### for subsections
-- Use **text** for bold
-- Use *text* for italics
-- Use - for lists
-- Use \`\`\` for code blocks
-- Use > for quotes or important notes`;
-
+    const systemPrompt = getSystemPrompt(value.language);
     const userPrompt = value.prompt || (value.language === 'es'
-      ? `Genera contenido educativo completo para el sub-subtema: "${subSubtopicInfo.title}"
+      ? `Genera contenido educativo completo para el sub-subtema: "${subSubtopicInfo.title}"\nContexto: Materia: ${subSubtopicInfo.subject_name}, Tema: ${subSubtopicInfo.topic_title}, Subtema: ${subSubtopicInfo.subtopic_title}`
+      : `Generate complete educational content for the sub-subtopic: "${subSubtopicInfo.title}"\nContext: Subject: ${subSubtopicInfo.subject_name}, Topic: ${subSubtopicInfo.topic_title}, Subtopic: ${subSubtopicInfo.subtopic_title}`);
 
-Contexto:
-- Materia: ${subSubtopicInfo.subject_name}
-- Tema: ${subSubtopicInfo.topic_title}
-- Subtema: ${subSubtopicInfo.subtopic_title}
-- Sub-subtema: ${subSubtopicInfo.title}
-${subSubtopicInfo.description ? `- Descripción: ${subSubtopicInfo.description}` : ''}
+    let generatedContent: string | null | undefined;
 
-Crea contenido educativo detallado que cubra todos los aspectos importantes de este sub-subtema.`
-      : `Generate complete educational content for the sub-subtopic: "${subSubtopicInfo.title}"
+    if (aiConfig.provider === 'google') {
+      const genAI = new GoogleGenerativeAI(aiConfig.api_key);
+      const model = genAI.getGenerativeModel({ model: aiConfig.model || 'gemini-pro' });
+      const fullPrompt = `${systemPrompt}\n\n---TAREA---\n\n${userPrompt}`;
+      const result = await model.generateContent(fullPrompt);
+      generatedContent = result.response.text();
 
-Context:
-- Subject: ${subSubtopicInfo.subject_name}
-- Topic: ${subSubtopicInfo.topic_title}
-- Subtopic: ${subSubtopicInfo.subtopic_title}
-- Sub-subtopic: ${subSubtopicInfo.title}
-${subSubtopicInfo.description ? `- Description: ${subSubtopicInfo.description}` : ''}
-
-Create detailed educational content that covers all important aspects of this sub-subtopic.`);
-
-    // Generar contenido con IA
-    const completion = await openai.chat.completions.create({
-      model: aiConfig.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ],
-      max_tokens: aiConfig.max_tokens,
-      temperature: aiConfig.temperature
-    });
-
-    const generatedContent = completion.choices[0]?.message?.content;
-
-    if (!generatedContent) {
-      return res.status(500).json({
-        success: false,
-        error: 'No se pudo generar contenido con IA'
+    } else { // OpenAI y OpenRouter
+      const openai = new OpenAI({
+        apiKey: aiConfig.api_key,
+        baseURL: aiConfig.provider === 'openrouter' ? aiConfig.base_url : undefined
       });
+      const completion = await openai.chat.completions.create({
+        model: aiConfig.model || 'gpt-3.5-turbo',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        max_tokens: aiConfig.max_tokens,
+        temperature: aiConfig.temperature
+      });
+      generatedContent = completion.choices[0]?.message?.content;
     }
 
-    // Guardar contenido temporal
+    if (!generatedContent) return res.status(500).json({ success: false, error: 'No se pudo generar contenido con IA' });
+
     await database.saveTemporaryContent(value.sub_subtopic_id, generatedContent);
 
-    res.json({
-      success: true,
-      data: {
-        content: generatedContent,
-        sub_subtopic_id: value.sub_subtopic_id,
-        sub_subtopic_title: subSubtopicInfo.title,
-        tokens_used: completion.usage?.total_tokens || 0
-      },
-      message: 'Contenido generado exitosamente'
-    });
+    res.json({ success: true, data: { content: generatedContent, sub_subtopic_id: value.sub_subtopic_id }, message: 'Contenido generado exitosamente' });
 
   } catch (error: any) {
     console.error('Error generando contenido con IA:', error);
-    
-    if (error.code === 'invalid_api_key') {
-      return res.status(400).json({
-        success: false,
-        error: 'API key de OpenAI inválida. Por favor, verifica tu configuración.'
-      });
-    }
-    
-    if (error.code === 'insufficient_quota') {
-      return res.status(400).json({
-        success: false,
-        error: 'Cuota de API insuficiente. Por favor, verifica tu plan de OpenAI.'
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      error: 'Error al generar contenido con IA',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+    res.status(500).json({ success: false, error: 'Error al generar contenido', details: error.message });
   }
 });
 
-// POST /api/ai/improve - Mejorar contenido existente
 router.post('/improve', async (req, res) => {
   try {
-    const { error, value } = Joi.object({
-      sub_subtopic_id: Joi.number().integer().positive().required(),
-      current_content: Joi.string().required(),
-      improvement_type: Joi.string().valid('expand', 'simplify', 'add_examples', 'add_exercises').required(),
-      language: Joi.string().valid('es', 'en').default('es')
-    }).validate(req.body);
-    
-    if (error) {
-      return res.status(400).json({
-        success: false,
-        error: 'Datos inválidos',
-        details: error.details[0].message
-      });
-    }
+    const { error, value } = improveContentSchema.validate(req.body);
+    if (error) return res.status(400).json({ success: false, error: 'Datos inválidos', details: error.details[0].message });
 
-    // Obtener configuración de IA
     const aiConfig = await database.getAIConfig();
-    
-    if (!aiConfig || !aiConfig.api_key) {
-      return res.status(400).json({
-        success: false,
-        error: 'Configuración de IA no encontrada. Por favor, configura tu API key primero.'
-      });
-    }
+    if (!aiConfig?.api_key) return res.status(400).json({ success: false, error: 'Configuración de IA no encontrada o API key no definida.' });
 
-    // Inicializar OpenAI
-    const openai = new OpenAI({
-      apiKey: aiConfig.api_key
-    });
-
-    const improvementPrompts = {
-      expand: value.language === 'es' 
-        ? 'Expande este contenido educativo agregando más detalles, explicaciones profundas y información adicional relevante:'
-        : 'Expand this educational content by adding more details, in-depth explanations and additional relevant information:',
-      simplify: value.language === 'es'
-        ? 'Simplifica este contenido educativo haciéndolo más fácil de entender para estudiantes principiantes:'
-        : 'Simplify this educational content making it easier to understand for beginner students:',
-      add_examples: value.language === 'es'
-        ? 'Mejora este contenido educativo agregando ejemplos prácticos, casos de uso y aplicaciones reales:'
-        : 'Improve this educational content by adding practical examples, use cases and real applications:',
-      add_exercises: value.language === 'es'
-        ? 'Mejora este contenido educativo agregando ejercicios, preguntas de práctica y actividades de aprendizaje:'
-        : 'Improve this educational content by adding exercises, practice questions and learning activities:'
+    const improvementPrompts: Record<ImprovementType, string> = {
+      expand: value.language === 'es' ? 'Expande este contenido agregando más detalles y explicaciones profundas:' : 'Expand this content by adding more details and in-depth explanations:',
+      simplify: value.language === 'es' ? 'Simplifica este contenido para que sea más fácil de entender:' : 'Simplify this content to make it easier to understand:',
+      add_examples: value.language === 'es' ? 'Agrega ejemplos prácticos y casos de uso a este contenido:' : 'Add practical examples and use cases to this content:',
+      add_exercises: value.language === 'es' ? 'Agrega ejercicios de práctica al final de este contenido:' : 'Add practice exercises to the end of this content:'
     };
+    
+    const improvementType = value.improvement_type as ImprovementType;
+    const userPrompt = `${improvementPrompts[improvementType]}\n\n---CONTENIDO ACTUAL---\n\n${value.current_content}`;
+    const systemPrompt = value.language === 'es' ? 'Eres un tutor experto. Mejora el siguiente contenido educativo manteniendo el formato Markdown.' : 'You are an expert tutor. Improve the following educational content, maintaining Markdown format.';
 
-    const systemPrompt = value.language === 'es'
-      ? 'Eres un tutor universitario experto. Mejora el contenido educativo manteniendo el formato Markdown y la estructura existente.'
-      : 'You are an expert university tutor. Improve the educational content while maintaining the Markdown format and existing structure.';
+    let improvedContent: string | null | undefined;
 
-    const completion = await openai.chat.completions.create({
-      model: aiConfig.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: `${improvementPrompts[value.improvement_type as keyof typeof improvementPrompts]}\n\n${value.current_content}` }
-      ],
-      max_tokens: aiConfig.max_tokens,
-      temperature: aiConfig.temperature
-    });
+    if (aiConfig.provider === 'google') {
+      const genAI = new GoogleGenerativeAI(aiConfig.api_key);
+      const model = genAI.getGenerativeModel({ model: aiConfig.model || 'gemini-pro' });
+      const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
+      const result = await model.generateContent(fullPrompt);
+      improvedContent = result.response.text();
 
-    const improvedContent = completion.choices[0]?.message?.content;
-
-    if (!improvedContent) {
-      return res.status(500).json({
-        success: false,
-        error: 'No se pudo mejorar el contenido con IA'
+    } else { // OpenAI y OpenRouter
+      const openai = new OpenAI({
+        apiKey: aiConfig.api_key,
+        baseURL: aiConfig.provider === 'openrouter' ? aiConfig.base_url : undefined
       });
+      const completion = await openai.chat.completions.create({
+        model: aiConfig.model || 'gpt-3.5-turbo',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        max_tokens: aiConfig.max_tokens,
+        temperature: aiConfig.temperature
+      });
+      improvedContent = completion.choices[0]?.message?.content;
     }
 
-    // Guardar contenido temporal mejorado
+    if (!improvedContent) return res.status(500).json({ success: false, error: 'No se pudo mejorar el contenido con IA' });
+
     await database.saveTemporaryContent(value.sub_subtopic_id, improvedContent);
 
-    res.json({
-      success: true,
-      data: {
-        content: improvedContent,
-        sub_subtopic_id: value.sub_subtopic_id,
-        improvement_type: value.improvement_type,
-        tokens_used: completion.usage?.total_tokens || 0
-      },
-      message: 'Contenido mejorado exitosamente'
-    });
+    res.json({ success: true, data: { content: improvedContent, sub_subtopic_id: value.sub_subtopic_id }, message: 'Contenido mejorado exitosamente' });
 
   } catch (error: any) {
     console.error('Error mejorando contenido con IA:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Error al mejorar el contenido con IA',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+    res.status(500).json({ success: false, error: 'Error al mejorar el contenido', details: error.message });
   }
 });
 

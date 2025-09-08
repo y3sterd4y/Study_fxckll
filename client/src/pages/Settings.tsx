@@ -1,14 +1,25 @@
 import { useState, useEffect } from 'react'
-import { Save, Brain, Key, Settings as SettingsIcon, AlertCircle } from 'lucide-react'
+import { Save, Brain, Key, Settings as SettingsIcon, AlertCircle, Server } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { aiApi, AIConfig } from '../lib/api'
 
+const modelOptions = {
+  google: [
+    { id: 'gemini-1.5-pro-latest', name: 'Gemini 1.5 Pro (Más potente)' },
+    { id: 'gemini-1.5-flash-latest', name: 'Gemini 1.5 Flash (Rápido y eficiente)' },
+    { id: 'gemini-pro', name: 'Gemini 1.0 Pro (Balanceado)' },
+  ],
+  openrouter: [], // OpenRouter permite cualquier modelo, se ingresa manualmente
+}
+
 const Settings = () => {
   const [config, setConfig] = useState<AIConfig>({
+    provider: 'google',
     api_key: '',
-    model: 'gpt-3.5-turbo',
-    max_tokens: 2000,
-    temperature: 0.7
+    model: 'gemini-1.5-pro-latest',
+    max_tokens: 4096,
+    temperature: 0.7,
+    base_url: ''
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -22,7 +33,7 @@ const Settings = () => {
       setLoading(true)
       const response = await aiApi.getConfig()
       if (response.data.success && response.data.data) {
-        setConfig(response.data.data)
+        setConfig(prev => ({ ...prev, ...response.data.data }))
       }
     } catch (error) {
       console.error('Error cargando configuración:', error)
@@ -35,17 +46,33 @@ const Settings = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!config.api_key.trim()) {
+    if (!config.api_key?.trim()) {
       toast.error('La API key es requerida')
+      return
+    }
+    
+    if (config.provider === 'openrouter' && !config.base_url?.trim()) {
+      toast.error('La URL Base es requerida para OpenRouter')
       return
     }
 
     try {
       setSaving(true)
-      const response = await aiApi.saveConfig(config)
-      if (response.data.success) {
-        toast.success('Configuración guardada exitosamente')
-      }
+      
+      // FIX: Create a clean payload, converting any null/undefined values to valid defaults before sending.
+      // This ensures we always send a valid object that matches the strict backend validation.
+      const configToSave = {
+        provider: config.provider,
+        api_key: config.api_key || '',
+        model: config.model || 'gemini-1.5-pro-latest',
+        max_tokens: config.max_tokens || 4096,
+        temperature: config.temperature || 0.7,
+        base_url: (config.provider === 'openrouter' ? config.base_url : '') || ''
+      };
+
+      await aiApi.saveConfig(configToSave)
+      toast.success('Configuración guardada exitosamente')
+
     } catch (error) {
       console.error('Error guardando configuración:', error)
       toast.error('Error al guardar la configuración')
@@ -54,12 +81,25 @@ const Settings = () => {
     }
   }
 
-  const handleChange = (field: keyof AIConfig, value: string | number) => {
+  const handleProviderChange = (newProvider: AIConfig['provider']) => {
+    const defaultModel = modelOptions[newProvider as keyof typeof modelOptions][0]?.id || '';
     setConfig(prev => ({
       ...prev,
-      [field]: value
+      provider: newProvider,
+      model: defaultModel
     }))
   }
+
+  const renderProviderHelpText = () => {
+    switch (config.provider) {
+      case 'google':
+        return "Usa un modelo de Google Gemini. Pega tu clave de API de Google AI Studio.";
+      case 'openrouter':
+        return "Usa OpenRouter para acceder a una variedad de modelos. Pega tu clave de OpenRouter.";
+      default:
+        return "Pega tu clave de API para generar contenido.";
+    }
+  };
 
   if (loading) {
     return (
@@ -70,128 +110,145 @@ const Settings = () => {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Header */}
+    <div className="max-w-2xl mx-auto space-y-6 pb-12">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Configuración</h1>
         <p className="text-gray-600">Configura la integración con IA y otras opciones de la plataforma</p>
       </div>
 
-      {/* AI Configuration */}
       <div className="card">
         <div className="card-header">
           <div className="flex items-center space-x-3">
             <Brain className="h-6 w-6 text-primary-600" />
             <div>
               <h2 className="text-lg font-semibold text-gray-900">Configuración de IA</h2>
-              <p className="text-sm text-gray-500">Configura tu API key de OpenAI para generar contenido</p>
+              <p className="text-sm text-gray-500">Elige tu proveedor de IA y configura tus credenciales</p>
             </div>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="card-body space-y-6">
+          {/* Proveedor de IA */}
+          <div>
+            <label htmlFor="provider" className="block text-sm font-medium text-gray-700 mb-2">Proveedor de IA</label>
+            <select
+              id="provider"
+              value={config.provider}
+              onChange={(e) => handleProviderChange(e.target.value as AIConfig['provider'])}
+              className="input"
+            >
+              <option value="google">Google</option>
+              <option value="openrouter">OpenRouter</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">{renderProviderHelpText()}</p>
+          </div>
+
           {/* API Key */}
           <div>
             <label htmlFor="api_key" className="block text-sm font-medium text-gray-700 mb-2">
               <Key className="h-4 w-4 inline mr-1" />
-              API Key de OpenAI *
+              API Key *
             </label>
             <input
               type="password"
               id="api_key"
-              value={config.api_key}
-              onChange={(e) => handleChange('api_key', e.target.value)}
+              value={config.api_key || ''}
+              onChange={(e) => setConfig(p => ({...p, api_key: e.target.value}))}
               className="input"
-              placeholder="sk-..."
+              placeholder="Pega tu API key aquí"
               required
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Tu API key se almacena de forma segura y solo se usa para generar contenido.
-            </p>
           </div>
+
+          {/* Base URL (solo para OpenRouter) */}
+          {config.provider === 'openrouter' && (
+            <div>
+              <label htmlFor="base_url" className="block text-sm font-medium text-gray-700 mb-2">
+                <Server className="h-4 w-4 inline mr-1" />
+                URL Base (Endpoint) *
+              </label>
+              <input
+                type="url"
+                id="base_url"
+                value={config.base_url || ''}
+                onChange={(e) => setConfig(p => ({...p, base_url: e.target.value}))}
+                className="input"
+                placeholder="Ej: https://openrouter.ai/api/v1"
+                required
+              />
+              <p className="text-xs text-gray-500 mt-1">La URL del API de OpenRouter.</p>
+            </div>
+          )}
 
           {/* Model Selection */}
           <div>
-            <label htmlFor="model" className="block text-sm font-medium text-gray-700 mb-2">
-              Modelo de IA
-            </label>
-            <select
-              id="model"
-              value={config.model}
-              onChange={(e) => handleChange('model', e.target.value)}
-              className="input"
-            >
-              <option value="gpt-3.5-turbo">GPT-3.5 Turbo (Más rápido, más económico)</option>
-              <option value="gpt-4">GPT-4 (Más inteligente, más costoso)</option>
-              <option value="gpt-4-turbo-preview">GPT-4 Turbo (Balanceado)</option>
-            </select>
+            <label htmlFor="model" className="block text-sm font-medium text-gray-700 mb-2">Modelo de IA</label>
+            {config.provider === 'openrouter' ? (
+               <input
+                type="text"
+                id="model"
+                value={config.model || ''}
+                onChange={(e) => setConfig(p => ({...p, model: e.target.value}))}
+                className="input"
+                placeholder="Ej: google/gemini-pro"
+              />
+            ) : (
+              <select id="model" value={config.model || ''} onChange={(e) => setConfig(p => ({...p, model: e.target.value}))} className="input">
+                {(modelOptions[config.provider as keyof typeof modelOptions] || []).map(opt => (
+                  <option key={opt.id} value={opt.id}>{opt.name}</option>
+                ))}
+              </select>
+            )}
             <p className="text-xs text-gray-500 mt-1">
-              El modelo determina la calidad y velocidad de generación de contenido.
+              {config.provider === 'openrouter' ? 
+                'Especifica el nombre del modelo (ej. google/gemini-pro).' : 
+                'Elige un modelo para la generación de contenido.'
+              }
             </p>
           </div>
 
-          {/* Max Tokens */}
-          <div>
-            <label htmlFor="max_tokens" className="block text-sm font-medium text-gray-700 mb-2">
-              Máximo de Tokens
-            </label>
-            <input
-              type="number"
-              id="max_tokens"
-              value={config.max_tokens}
-              onChange={(e) => handleChange('max_tokens', parseInt(e.target.value) || 2000)}
-              className="input"
-              min="100"
-              max="4000"
-              step="100"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Controla la longitud máxima del contenido generado (100-4000 tokens).
-            </p>
-          </div>
-
-          {/* Temperature */}
-          <div>
-            <label htmlFor="temperature" className="block text-sm font-medium text-gray-700 mb-2">
-              Temperatura (Creatividad)
-            </label>
-            <input
-              type="range"
-              id="temperature"
-              value={config.temperature}
-              onChange={(e) => handleChange('temperature', parseFloat(e.target.value))}
-              className="w-full"
-              min="0"
-              max="2"
-              step="0.1"
-            />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
-              <span>Más preciso (0.0)</span>
-              <span className="font-medium">{config.temperature}</span>
-              <span>Más creativo (2.0)</span>
+          {/* Max Tokens y Temperatura (grid) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label htmlFor="max_tokens" className="block text-sm font-medium text-gray-700 mb-2">Máximo de Tokens</label>
+              <input
+                type="number"
+                id="max_tokens"
+                value={config.max_tokens || 4096} // Default value for display
+                onChange={(e) => setConfig(p => ({...p, max_tokens: parseInt(e.target.value) || 4096}))}
+                className="input"
+                min="100"
+                max="16000"
+                step="100"
+              />
+              <p className="text-xs text-gray-500 mt-1">Longitud máxima del contenido (100-16,000).</p>
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              Valores bajos = más consistente, valores altos = más creativo.
-            </p>
+            <div>
+              <label htmlFor="temperature" className="block text-sm font-medium text-gray-700 mb-2">Temperatura</label>
+              <input
+                type="range"
+                id="temperature"
+                value={config.temperature || 0.7} // Default value for display
+                onChange={(e) => setConfig(p => ({...p, temperature: parseFloat(e.target.value)}))}
+                className="w-full mt-2"
+                min="0"
+                max="2"
+                step="0.1"
+              />
+              <div className="flex justify-between text-xs text-gray-500">
+                <span>Preciso</span>
+                <span className="font-medium">{config.temperature || 0.7}</span>
+                <span>Creativo</span>
+              </div>
+            </div>
           </div>
 
-          {/* Save Button */}
           <div className="flex justify-end pt-4 border-t border-gray-200">
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={saving}
-            >
+            <button type="submit" className="btn-primary" disabled={saving}>
               {saving ? (
-                <>
-                  <div className="loading-spinner h-4 w-4 mr-2" />
-                  Guardando...
-                </>
+                <><div className="loading-spinner h-4 w-4 mr-2" /> Guardando...</>
               ) : (
-                <>
-                  <Save className="h-4 w-4 mr-2" />
-                  Guardar Configuración
-                </>
+                <><Save className="h-4 w-4 mr-2" /> Guardar</>
               )}
             </button>
           </div>
@@ -206,60 +263,10 @@ const Settings = () => {
             <div>
               <h3 className="text-sm font-medium text-gray-900">Información Importante</h3>
               <div className="mt-2 text-sm text-gray-600 space-y-2">
-                <p>
-                  • Tu API key se almacena de forma segura en la base de datos local
-                </p>
-                <p>
-                  • El uso de la API de OpenAI genera costos según tu plan
-                </p>
-                <p>
-                  • Puedes obtener tu API key en{' '}
-                  <a 
-                    href="https://platform.openai.com/api-keys" 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline"
-                  >
-                    platform.openai.com
-                  </a>
-                </p>
-                <p>
-                  • El contenido generado se guarda temporalmente hasta que lo confirmes
-                </p>
+                <p>• Tu API key se almacena de forma segura y nunca sale de tu servidor.</p>
+                <p>• El uso de APIs puede generar costos según tu plan con el proveedor.</p>
+                <p>• Para OpenRouter, asegúrate de que la URL Base sea correcta (normalmente `https://openrouter.ai/api/v1`).</p>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Platform Info */}
-      <div className="card">
-        <div className="card-header">
-          <div className="flex items-center space-x-3">
-            <SettingsIcon className="h-6 w-6 text-gray-600" />
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">Información de la Plataforma</h2>
-              <p className="text-sm text-gray-500">Detalles sobre StudyAI</p>
-            </div>
-          </div>
-        </div>
-        <div className="card-body">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <span className="font-medium text-gray-700">Versión:</span>
-              <span className="ml-2 text-gray-600">1.0.0</span>
-            </div>
-            <div>
-              <span className="font-medium text-gray-700">Base de datos:</span>
-              <span className="ml-2 text-gray-600">SQLite</span>
-            </div>
-            <div>
-              <span className="font-medium text-gray-700">Frontend:</span>
-              <span className="ml-2 text-gray-600">React + TypeScript</span>
-            </div>
-            <div>
-              <span className="font-medium text-gray-700">Backend:</span>
-              <span className="ml-2 text-gray-600">Node.js + Express</span>
             </div>
           </div>
         </div>
@@ -269,4 +276,3 @@ const Settings = () => {
 }
 
 export default Settings
-

@@ -163,8 +163,6 @@ router.put('/:id', async (req, res) => {
         error: 'No hay datos para actualizar'
       });
     }
-
-    updates.push('updated_at = CURRENT_TIMESTAMP');
     values.push(subjectId);
 
     await database.run(

@@ -60,15 +60,24 @@ CREATE TABLE IF NOT EXISTS content (
 );
 
 -- Tabla de configuración de IA
-CREATE TABLE IF NOT EXISTS ai_config (
+DROP TABLE IF EXISTS ai_config;
+CREATE TABLE ai_config (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL DEFAULT 'openai', -- 'openai', 'google', 'openrouter'
     api_key TEXT,
-    model TEXT DEFAULT 'gpt-3.5-turbo',
+    model TEXT,
     max_tokens INTEGER DEFAULT 2000,
     temperature REAL DEFAULT 0.7,
+    base_url TEXT, -- Para proveedores como OpenRouter
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Poblar con una configuración inicial si la tabla está vacía
+INSERT INTO ai_config (provider, model) 
+SELECT 'openai', 'gpt-3.5-turbo'
+WHERE NOT EXISTS (SELECT 1 FROM ai_config);
+
 
 -- Índices para mejorar el rendimiento
 CREATE INDEX IF NOT EXISTS idx_topics_subject_id ON topics(subject_id);
@@ -76,3 +85,41 @@ CREATE INDEX IF NOT EXISTS idx_subtopics_topic_id ON subtopics(topic_id);
 CREATE INDEX IF NOT EXISTS idx_sub_subtopics_subtopic_id ON sub_subtopics(subtopic_id);
 CREATE INDEX IF NOT EXISTS idx_content_sub_subtopic_id ON content(sub_subtopic_id);
 CREATE INDEX IF NOT EXISTS idx_content_temporary ON content(is_temporary);
+
+-- Triggers para actualizar el campo updated_at
+CREATE TRIGGER IF NOT EXISTS update_subjects_updated_at
+AFTER UPDATE ON subjects
+FOR EACH ROW
+BEGIN
+    UPDATE subjects SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS update_topics_updated_at
+AFTER UPDATE ON topics
+FOR EACH ROW
+BEGIN
+    UPDATE topics SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS update_subtopics_updated_at
+AFTER UPDATE ON subtopics
+FOR EACH ROW
+BEGIN
+    UPDATE subtopics SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS update_sub_subtopics_updated_at
+AFTER UPDATE ON sub_subtopics
+FOR EACH ROW
+BEGIN
+    UPDATE sub_subtopics SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS update_content_updated_at
+AFTER UPDATE ON content
+FOR EACH ROW
+BEGIN
+    UPDATE content SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
+END;
+
+
